@@ -32,6 +32,7 @@ public class UserManagementPanel extends JPanel {
 
         gbc.gridx = 0; gbc.gridy = 0; formPanel.add(new JLabel("Username:"), gbc);
         gbc.gridx = 1; formPanel.add(usernameField, gbc);
+        passwordField.setToolTipText("At least " + PasswordUtil.MIN_LENGTH + " characters, with a letter and a digit");
         gbc.gridx = 0; gbc.gridy = 1; formPanel.add(new JLabel("Password:"), gbc);
         gbc.gridx = 1; formPanel.add(passwordField, gbc);
         gbc.gridx = 0; gbc.gridy = 2; formPanel.add(new JLabel("Full Name:"), gbc);
@@ -104,15 +105,16 @@ public class UserManagementPanel extends JPanel {
             return;
         }
 
-        String sql = "INSERT INTO users (username, password, full_name, role) VALUES (?,?,?,?)";
-        try (Connection conn = DatabaseManager.getInstance().getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, username);
-            pstmt.setString(2, password);
-            pstmt.setString(3, fullName);
-            pstmt.setString(4, role);
-            pstmt.executeUpdate();
-            JOptionPane.showMessageDialog(this, "User added!");
+        String error = PasswordUtil.validate(password);
+        if (error != null) {
+            JOptionPane.showMessageDialog(this, error);
+            return;
+        }
+
+        // Admin-chosen passwords are temporary: the user must replace it at first login
+        try {
+            DatabaseManager.getInstance().createUser(username, password, fullName, role, true);
+            JOptionPane.showMessageDialog(this, "User added! They will be asked to change the password at first login.");
             clearForm();
             loadUsers();
         } catch (SQLException e) {
@@ -131,13 +133,16 @@ public class UserManagementPanel extends JPanel {
             JOptionPane.showMessageDialog(this, "Enter new password!");
             return;
         }
+        String error = PasswordUtil.validate(newPass);
+        if (error != null) {
+            JOptionPane.showMessageDialog(this, error);
+            return;
+        }
         int id = (int) tableModel.getValueAt(row, 0);
-        try (Connection conn = DatabaseManager.getInstance().getConnection();
-             PreparedStatement pstmt = conn.prepareStatement("UPDATE users SET password=? WHERE id=?")) {
-            pstmt.setString(1, newPass);
-            pstmt.setInt(2, id);
-            pstmt.executeUpdate();
-            JOptionPane.showMessageDialog(this, "Password reset!");
+        try {
+            DatabaseManager.getInstance().setPassword(id, newPass, true);
+            passwordField.setText("");
+            JOptionPane.showMessageDialog(this, "Password reset! The user must change it at next login.");
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Error: " + e.getMessage());
         }
@@ -155,8 +160,14 @@ public class UserManagementPanel extends JPanel {
             return;
         }
 
-        if ("admin".equals(username)) {
-            JOptionPane.showMessageDialog(this, "Cannot delete the default admin!");
+        try {
+            if ("ADMIN".equals(tableModel.getValueAt(row, 3))
+                    && DatabaseManager.getInstance().countAdmins() <= 1) {
+                JOptionPane.showMessageDialog(this, "Cannot delete the last administrator!");
+                return;
+            }
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Error: " + e.getMessage());
             return;
         }
 

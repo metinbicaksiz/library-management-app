@@ -18,6 +18,10 @@ public class Main {
         DummyDataLoader.loadIfEmpty();
 
         SwingUtilities.invokeLater(() -> {
+            // No built-in accounts: the first run must create an administrator
+            if (!DatabaseManager.getInstance().hasUsers() && !FirstRunSetupDialog.showSetup()) {
+                System.exit(0);
+            }
             new LoginFrame().setVisible(true);
         });
     }

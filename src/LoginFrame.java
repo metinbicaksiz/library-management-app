@@ -51,14 +51,6 @@ public class LoginFrame extends JFrame {
         gbc.gridy = 4; gbc.gridx = 0; gbc.gridwidth = 2;
         panel.add(loginBtn, gbc);
 
-
-//        JLabel hint = new JLabel("<html><center>Admin: admin/admin123<br>Librarian: librarian/lib123</center></html>",
-//                SwingConstants.CENTER);
-//        hint.setFont(new Font("Segoe UI", Font.ITALIC, 11));
-//        hint.setForeground(Color.GRAY);
-//        gbc.gridy = 5;
-//        panel.add(hint, gbc);
-//
         add(panel);
 
         loginBtn.addActionListener(e -> doLogin());
@@ -70,18 +62,41 @@ public class LoginFrame extends JFrame {
         String pass = new String(passwordField.getPassword());
         String selectedRole = (String) roleCombo.getSelectedItem();
 
-        User authUser = DatabaseManager.getInstance().authenticate(user, pass);
+        DatabaseManager.AuthResult result = DatabaseManager.getInstance().authenticate(user, pass);
+        passwordField.setText("");
 
-        if (authUser == null) {
-            JOptionPane.showMessageDialog(this, "Invalid credentials!",
-                    "Error", JOptionPane.ERROR_MESSAGE);
-            return;
+        switch (result.status) {
+            case LOCKED -> {
+                long minutes = Math.max(1, (result.lockedUntil - System.currentTimeMillis() + 59_999) / 60_000);
+                JOptionPane.showMessageDialog(this,
+                        "Too many failed attempts. Account locked for " + minutes + " minute(s).",
+                        "Account Locked", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            case ERROR -> {
+                JOptionPane.showMessageDialog(this, "Login failed due to a database error.",
+                        "Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            case INVALID -> {
+                JOptionPane.showMessageDialog(this, "Invalid credentials!",
+                        "Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            default -> { }
         }
+        User authUser = result.user;
 
         if (!authUser.getRole().equals(selectedRole)) {
             JOptionPane.showMessageDialog(this,
                     "You don't have " + selectedRole + " access!",
                     "Access Denied", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        if (authUser.mustChangePassword() && !ChangePasswordDialog.prompt(this, authUser, pass)) {
+            JOptionPane.showMessageDialog(this, "You must change your password to log in.",
+                    "Password Change Required", JOptionPane.WARNING_MESSAGE);
             return;
         }
 

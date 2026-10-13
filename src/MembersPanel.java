@@ -45,6 +45,11 @@ public class MembersPanel extends JPanel {
         styleButton(deleteBtn, new Color(198, 40, 40));
         styleButton(clearBtn, new Color(255, 143, 0));
 
+        if (!Session.isAdmin()) {
+            deleteBtn.setEnabled(false);
+            deleteBtn.setToolTipText("Admin access required");
+        }
+
         btnPanel.add(addBtn); btnPanel.add(updateBtn); btnPanel.add(deleteBtn); btnPanel.add(clearBtn);
         gbc.gridx = 0; gbc.gridy = 4; gbc.gridwidth = 2;
         formPanel.add(btnPanel, gbc);
@@ -156,12 +161,26 @@ public class MembersPanel extends JPanel {
     }
 
     private void deleteMember() {
+        if (!Session.isAdmin()) {
+            JOptionPane.showMessageDialog(this, "Admin access required!");
+            return;
+        }
         int row = table.getSelectedRow();
         if (row < 0) return;
         if (JOptionPane.showConfirmDialog(this, "Delete?") != JOptionPane.YES_OPTION) return;
         int id = (int) tableModel.getValueAt(row, 0);
         try (Connection conn = DatabaseManager.getInstance().getConnection();
+             PreparedStatement check = conn.prepareStatement(
+                     "SELECT COUNT(*) FROM transactions WHERE member_id=? AND status='ISSUED'");
              PreparedStatement pstmt = conn.prepareStatement("DELETE FROM members WHERE id=?")) {
+            check.setInt(1, id);
+            try (ResultSet rs = check.executeQuery()) {
+                if (rs.next() && rs.getInt(1) > 0) {
+                    JOptionPane.showMessageDialog(this,
+                            "This member has books that are not returned yet. Return them before deleting.");
+                    return;
+                }
+            }
             pstmt.setInt(1, id);
             pstmt.executeUpdate();
             loadMembers();

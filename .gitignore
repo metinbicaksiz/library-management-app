@@ -28,3 +28,8 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+### App data (contains credentials and member PII) ###
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
