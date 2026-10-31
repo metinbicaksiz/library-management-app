@@ -1,9 +1,14 @@
+import org.apache.poi.EncryptedDocumentException;
+import org.apache.poi.hssf.usermodel.HSSFWorkbook;
+import org.apache.poi.poifs.filesystem.FileMagic;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -99,8 +104,7 @@ public class ExcelHandler {
     public static ImportResult importBooks(File file) throws Exception {
         ImportResult result = new ImportResult();
 
-        try (FileInputStream fis = new FileInputStream(file);
-             Workbook workbook = WorkbookFactory.create(fis)) {
+        try (Workbook workbook = openWorkbook(file)) {
 
             Sheet sheet = workbook.getSheetAt(0);
 
@@ -360,8 +364,7 @@ public class ExcelHandler {
     public static ImportResult importMembers(File file) throws Exception {
         ImportResult result = new ImportResult();
 
-        try (FileInputStream fis = new FileInputStream(file);
-             Workbook workbook = WorkbookFactory.create(fis)) {
+        try (Workbook workbook = openWorkbook(file)) {
 
             Sheet sheet = workbook.getSheetAt(0);
 
@@ -573,6 +576,46 @@ public class ExcelHandler {
     }
 
     // ============ HELPER METHODS ============
+
+    /**
+     * Open an .xlsx or .xls file for reading.
+     * Picks the reader from the file's signature directly instead of relying on
+     * WorkbookFactory's service lookup, and explains clearly when the file isn't Excel.
+     */
+    private static Workbook openWorkbook(File file) throws Exception {
+        String name = "\"" + file.getName() + "\"";
+
+        if (file.getName().startsWith("~$")) {
+            throw new IOException(name + " is a temporary lock file Excel creates while a workbook is open.\n"
+                    + "Select the real file (the one without \"~$\" in its name).");
+        }
+        if (file.length() == 0) {
+            throw new IOException(name + " is empty (0 bytes). Save it again from Excel and retry.");
+        }
+
+        FileMagic magic;
+        try (InputStream in = FileMagic.prepareToCheckMagic(new FileInputStream(file))) {
+            magic = FileMagic.valueOf(in);
+        }
+
+        switch (magic) {
+            case OOXML:
+                try (InputStream in = new FileInputStream(file)) {
+                    return new XSSFWorkbook(in);
+                }
+            case OLE2:
+                try (InputStream in = new FileInputStream(file)) {
+                    return new HSSFWorkbook(in);
+                } catch (EncryptedDocumentException | IllegalArgumentException e) {
+                    // A password-protected .xlsx is also stored as an OLE2 container
+                    throw new IOException(name + " is password-protected or encrypted.\n"
+                            + "Remove the protection in Excel, save it again and retry.", e);
+                }
+            default:
+                throw new IOException(name + " is not an Excel workbook (detected format: " + magic + ").\n"
+                        + "Open it in Excel and use File > Save As > \"Excel Workbook (*.xlsx)\".");
+        }
+    }
 
     private static void createCell(Row row, int col, Object value, CellStyle style) {
         Cell cell = row.createCell(col);

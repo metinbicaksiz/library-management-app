@@ -45,7 +45,11 @@
               <transformers>
                 <transformer>
                   <mainClass>Main</mainClass>
+                  <manifestEntries>
+                    <Multi-Release>true</Multi-Release>
+                  </manifestEntries>
                 </transformer>
+                <transformer />
               </transformers>
               <filters>
                 <filter>
@@ -87,6 +91,7 @@
               <jar>${project.build.directory}/gss-library-app.jar</jar>
               <outfile>${project.build.directory}/dist/Library.exe</outfile>
               <errTitle>GSS Library App</errTitle>
+              <chdir>.</chdir>
               <classPath>
                 <mainClass>Main</mainClass>
               </classPath>

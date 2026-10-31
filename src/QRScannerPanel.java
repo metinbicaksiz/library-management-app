@@ -44,7 +44,7 @@ public class QRScannerPanel extends JPanel {
         JScrollPane scroll = new JScrollPane(resultArea);
         scroll.setBorder(BorderFactory.createTitledBorder("Book Details"));
 
-        add(topPanel, BorderLayout.NORTH);
+        add(UIHelper.wrapWithLogos(topPanel), BorderLayout.NORTH);
         add(scroll, BorderLayout.CENTER);
 
         scanBtn.addActionListener(e -> {
@@ -59,15 +59,19 @@ public class QRScannerPanel extends JPanel {
     }
 
     private void lookupBook(String code) {
+        if (code != null) code = code.trim();
         if (code == null || code.isEmpty()) {
-            resultArea.setText("Please scan or enter a book code.");
+            resultArea.setText("Please scan or enter a book code or ISBN.");
             return;
         }
 
-        String sql = "SELECT * FROM books WHERE book_code=?";
+        String sql = "SELECT * FROM books WHERE book_code=? OR " + IssueReturnPanel.ISBN_MATCH +
+                " ORDER BY (book_code=?) DESC, available DESC LIMIT 1";
         try (Connection conn = DatabaseManager.getInstance().getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, code);
+            pstmt.setString(2, IssueReturnPanel.normalizeIsbn(code));
+            pstmt.setString(3, code);
             ResultSet rs = pstmt.executeQuery();
 
             if (rs.next()) {
@@ -89,7 +93,7 @@ public class QRScannerPanel extends JPanel {
 
                 resultArea.setText(sb.toString());
             } else {
-                resultArea.setText("⚠ No book found with code: " + code);
+                resultArea.setText("⚠ No book found with code or ISBN: " + code);
             }
         } catch (SQLException e) {
             resultArea.setText("Error: " + e.getMessage());

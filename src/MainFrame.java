@@ -35,14 +35,14 @@ public class MainFrame extends JFrame {
         tabbedPane.setFont(new Font("Segoe UI", Font.PLAIN, 14));
 
         // Tabs visible to all roles
-        tabbedPane.addTab("📚 Books", new BooksPanel());
-        tabbedPane.addTab("👥 Members", new MembersPanel());
-        tabbedPane.addTab("🔄 Issue/Return", new IssueReturnPanel());
-        tabbedPane.addTab("📷 QR Scanner", new QRScannerPanel());
+        tabbedPane.addTab("Books", new BooksPanel());
+        tabbedPane.addTab("Members", new MembersPanel());
+        tabbedPane.addTab("Issue/Return", new IssueReturnPanel());
+        tabbedPane.addTab("QR Scanner", new QRScannerPanel());
 
         // Admin-only tab
         if (currentUser.isAdmin()) {
-            tabbedPane.addTab("⚙ User Management", new UserManagementPanel());
+            tabbedPane.addTab("User Management", new UserManagementPanel());
         }
 
         // Menu bar

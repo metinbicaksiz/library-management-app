@@ -68,7 +68,7 @@ public class IssueReturnPanel extends JPanel {
         table = new JTable(tableModel);
         table.setRowHeight(25);
 
-        add(formPanel, BorderLayout.NORTH);
+        add(UIHelper.wrapWithLogos(formPanel), BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
 
         scanBookBtn.addActionListener(e -> {
@@ -89,6 +89,13 @@ public class IssueReturnPanel extends JPanel {
         loadTransactions();
     }
 
+    // Compares ISBNs with dashes and spaces stripped, so "978-0-13" matches "978013"
+    static final String ISBN_MATCH = "REPLACE(REPLACE(isbn, '-', ''), ' ', '')=?";
+
+    static String normalizeIsbn(String s) {
+        return s.replaceAll("[-\\s]", "");
+    }
+
     private void verifyBook() {
         String code = bookCodeField.getText().trim();
         if (code.isEmpty()) {
@@ -97,8 +104,12 @@ public class IssueReturnPanel extends JPanel {
             return;
         }
         try (Connection conn = DatabaseManager.getInstance().getConnection();
-             PreparedStatement pstmt = conn.prepareStatement("SELECT * FROM books WHERE book_code=?")) {
+             PreparedStatement pstmt = conn.prepareStatement(
+                     "SELECT * FROM books WHERE book_code=? OR " + ISBN_MATCH +
+                     " ORDER BY (book_code=?) DESC, available DESC LIMIT 1")) {
             pstmt.setString(1, code);
+            pstmt.setString(2, normalizeIsbn(code));
+            pstmt.setString(3, code);
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
                     int avail = rs.getInt("available");
@@ -152,13 +163,16 @@ public class IssueReturnPanel extends JPanel {
                 int bookId = -1;
                 int available = 0;
 
-                // Get book by code
+                // Get book by code or ISBN (exact code match first, then an available copy)
                 try (PreparedStatement bookStmt = conn.prepareStatement(
-                        "SELECT id, available FROM books WHERE book_code=?")) {
+                        "SELECT id, available FROM books WHERE book_code=? OR " + ISBN_MATCH +
+                        " ORDER BY (book_code=?) DESC, available DESC LIMIT 1")) {
                     bookStmt.setString(1, bookCode);
+                    bookStmt.setString(2, normalizeIsbn(bookCode));
+                    bookStmt.setString(3, bookCode);
                     try (ResultSet bookRs = bookStmt.executeQuery()) {
                         if (!bookRs.next()) {
-                            JOptionPane.showMessageDialog(this, "Book code not found!");
+                            JOptionPane.showMessageDialog(this, "Book code or ISBN not found!");
                             return;
                         }
                         bookId = bookRs.getInt("id");
@@ -234,9 +248,12 @@ public class IssueReturnPanel extends JPanel {
         try (Connection conn = DatabaseManager.getInstance().getConnection()) {
             String sql = "SELECT t.id FROM transactions t " +
                     "JOIN books b ON t.book_id = b.id " +
-                    "WHERE b.book_code=? AND t.status='ISSUED' LIMIT 1";
+                    "WHERE (b.book_code=? OR " + ISBN_MATCH.replace("isbn", "b.isbn") + ") " +
+                    "AND t.status='ISSUED' ORDER BY (b.book_code=?) DESC LIMIT 1";
             try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
                 pstmt.setString(1, code);
+                pstmt.setString(2, normalizeIsbn(code));
+                pstmt.setString(3, code);
                 try (ResultSet rs = pstmt.executeQuery()) {
                     if (rs.next()) {
                         transId = rs.getInt("id");

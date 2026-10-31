@@ -18,17 +18,6 @@ public class BooksPanel extends JPanel {
 
         boolean isAdmin = Session.isAdmin();
 
-        // ============ LOAD LOGO ============
-        ImageIcon logoIcon = loadLogo("/logo.png", 100, 100);
-
-        JLabel leftLogo = new JLabel(logoIcon);
-        leftLogo.setHorizontalAlignment(SwingConstants.CENTER);
-        leftLogo.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-
-        JLabel rightLogo = new JLabel(logoIcon);
-        rightLogo.setHorizontalAlignment(SwingConstants.CENTER);
-        rightLogo.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-
         // ============ FORM PANEL (existing code) ============
         JPanel formPanel = new JPanel(new GridBagLayout());
         formPanel.setBorder(BorderFactory.createTitledBorder("Book Details"));
@@ -133,10 +122,7 @@ public class BooksPanel extends JPanel {
         importBtn.addActionListener(e -> importFromExcel());
         templateBtn.addActionListener(e -> downloadTemplate());
         // ============ WRAP FORM PANEL WITH LOGOS ============
-        JPanel detailsWithLogos = new JPanel(new BorderLayout(10, 10));
-        detailsWithLogos.add(leftLogo, BorderLayout.WEST);
-        detailsWithLogos.add(formPanel, BorderLayout.CENTER);
-        detailsWithLogos.add(rightLogo, BorderLayout.EAST);
+        JPanel detailsWithLogos = UIHelper.wrapWithLogos(formPanel);
 
         // ============ SEARCH PANEL (existing) ============
         JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -392,47 +378,6 @@ public class BooksPanel extends JPanel {
         isbnField.setText(""); categoryField.setText(""); qtyField.setText("");
         qrPreviewLabel.setIcon(null);
         table.clearSelection();
-    }
-
-    /**
-     * Loads and resizes a logo image from the resources folder
-     */
-    private ImageIcon loadLogo(String resourcePath, int width, int height) {
-        try {
-            java.net.URL imgUrl = getClass().getResource(resourcePath);
-            if (imgUrl != null) {
-                ImageIcon original = new ImageIcon(imgUrl);
-                Image scaled = original.getImage().getScaledInstance(width, height, Image.SCALE_SMOOTH);
-                return new ImageIcon(scaled);
-            } else {
-                System.err.println("Logo not found at: " + resourcePath);
-                return createPlaceholderIcon(width, height);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            return createPlaceholderIcon(width, height);
-        }
-    }
-
-    /**
-     * Creates a placeholder icon if logo is missing
-     */
-    private ImageIcon createPlaceholderIcon(int width, int height) {
-        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(
-                width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(new Color(40, 60, 120));
-        g.fillOval(5, 5, width - 10, height - 10);
-        g.setColor(Color.WHITE);
-        g.setFont(new Font("Segoe UI", Font.BOLD, 30));
-        FontMetrics fm = g.getFontMetrics();
-        String text = "📚";
-        int x = (width - fm.stringWidth(text)) / 2;
-        int y = ((height - fm.getHeight()) / 2) + fm.getAscent();
-        g.drawString(text, x, y);
-        g.dispose();
-        return new ImageIcon(img);
     }
 
     private void exportToExcel() {

@@ -14,7 +14,7 @@ public class UserManagementPanel extends JPanel {
         setLayout(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-        JLabel header = new JLabel("⚙ User Management (Admin Only)", SwingConstants.LEFT);
+        JLabel header = new JLabel("User Management (Admin Only)", SwingConstants.LEFT);
         header.setFont(new Font("Segoe UI", Font.BOLD, 16));
         header.setForeground(new Color(40, 60, 120));
         header.setBorder(BorderFactory.createEmptyBorder(5, 5, 10, 5));
@@ -66,7 +66,7 @@ public class UserManagementPanel extends JPanel {
 
         JPanel topPanel = new JPanel(new BorderLayout());
         topPanel.add(header, BorderLayout.NORTH);
-        topPanel.add(formPanel, BorderLayout.CENTER);
+        topPanel.add(UIHelper.wrapWithLogos(formPanel), BorderLayout.CENTER);
 
         add(topPanel, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);

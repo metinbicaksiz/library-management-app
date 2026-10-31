@@ -7,7 +7,7 @@ import java.time.LocalDate;
 public class MembersPanel extends JPanel {
     private DefaultTableModel tableModel;
     private JTable table;
-    private JTextField nameField, emailField, phoneField, addressField;
+    private JTextField nameField, emailField, phoneField, addressField, searchField;
     BooksPanel booksPanel;
 
     public MembersPanel() {
@@ -88,6 +88,14 @@ public class MembersPanel extends JPanel {
         importBtn.addActionListener(e -> importFromExcel());
         templateBtn.addActionListener(e -> downloadTemplate());
 
+        // ============ SEARCH PANEL ============
+        JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        searchField = new JTextField(20);
+        JButton searchBtn = new JButton("Search");
+        searchPanel.add(new JLabel("Search:"));
+        searchPanel.add(searchField);
+        searchPanel.add(searchBtn);
+
         String[] cols = {"ID", "Name", "Email", "Phone", "Address", "Join Date"};
         tableModel = new DefaultTableModel(cols, 0) {
             public boolean isCellEditable(int r, int c) { return false; }
@@ -95,13 +103,19 @@ public class MembersPanel extends JPanel {
         table = new JTable(tableModel);
         table.setRowHeight(25);
 
-        add(formPanel, BorderLayout.NORTH);
+        JPanel topPanel = new JPanel(new BorderLayout());
+        topPanel.add(UIHelper.wrapWithLogos(formPanel), BorderLayout.CENTER);
+        topPanel.add(searchPanel, BorderLayout.SOUTH);
+
+        add(topPanel, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
 
         addBtn.addActionListener(e -> addMember());
         updateBtn.addActionListener(e -> updateMember());
         deleteBtn.addActionListener(e -> deleteMember());
         clearBtn.addActionListener(e -> clearForm());
+        searchBtn.addActionListener(e -> searchMembers());
+        searchField.addActionListener(e -> searchMembers());  // Enter key
         table.getSelectionModel().addListSelectionListener(e -> loadSelectedRow());
 
         loadMembers();
@@ -117,6 +131,27 @@ public class MembersPanel extends JPanel {
                         rs.getInt("id"), rs.getString("name"), rs.getString("email"),
                         rs.getString("phone"), rs.getString("address"), rs.getString("join_date")
                 });
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+    }
+
+    private void searchMembers() {
+        String keyword = "%" + searchField.getText().trim() + "%";
+        tableModel.setRowCount(0);
+        String sql = "SELECT * FROM members WHERE name LIKE ? OR email LIKE ? OR phone LIKE ? OR address LIKE ?";
+        try (Connection conn = DatabaseManager.getInstance().getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, keyword);
+            pstmt.setString(2, keyword);
+            pstmt.setString(3, keyword);
+            pstmt.setString(4, keyword);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    tableModel.addRow(new Object[]{
+                            rs.getInt("id"), rs.getString("name"), rs.getString("email"),
+                            rs.getString("phone"), rs.getString("address"), rs.getString("join_date")
+                    });
+                }
             }
         } catch (SQLException e) { e.printStackTrace(); }
     }

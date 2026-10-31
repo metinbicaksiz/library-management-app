@@ -33,3 +33,9 @@ bin/
 *.db-journal
 *.db-wal
 *.db-shm
+
+### Build output ###
+target/
+
+### Local data (contains real member info - never commit) ###
+members template.xlsx
