@@ -4,6 +4,10 @@ out/
 !**/src/test/**/out/
 .kotlin
 
+.claude-flow/
+/.claude-flow
+
+
 ### Eclipse ###
 .apt_generated
 .classpath
