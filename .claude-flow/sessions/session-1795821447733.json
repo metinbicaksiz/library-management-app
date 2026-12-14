@@ -1,0 +1,15 @@
+{
+  "id": "session-1795821447733",
+  "startedAt": "2026-11-27T23:17:27.733Z",
+  "cwd": "D:\\Code\\Library\\library-management-app",
+  "context": {},
+  "metrics": {
+    "edits": 0,
+    "commands": 0,
+    "tasks": 0,
+    "errors": 0
+  },
+  "restoredAt": "2026-12-08T18:29:58.280Z",
+  "endedAt": "2026-12-08T18:31:37.712Z",
+  "duration": 933249984
+}

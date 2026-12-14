@@ -1,0 +1,3 @@
+{"v":1,"endedAt":1795809370835,"reason":"other","totalUsd":1.669693,"byAgent":{"main":1.669693},"byTool":{"Bash":0.482508,"PowerShell":0.431948,"Edit":0.284901,"(model)":0.187227,"Grep":0.135019,"Write":0.074758,"Read":0.046147,"Skill":0.027184},"refusals":0,"budget":null}
+{"v":1,"endedAt":1795821677118,"reason":"prompt_input_exit","totalUsd":2.547372,"byAgent":{"main":2.547372},"byTool":{"PowerShell":2.547372},"refusals":0,"budget":null}
+{"v":1,"endedAt":1796755462153,"reason":"other","totalUsd":3.834465,"byAgent":{"main":3.834465},"byTool":{"PowerShell":2.127188,"AskUserQuestion":1.707277},"refusals":0,"budget":null}

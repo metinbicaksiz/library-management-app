@@ -158,6 +158,20 @@ public class DatabaseManager {
         }
     }
 
+    // Returns the admin with this username, or null if there is none
+    public User findAdmin(String username) throws SQLException {
+        String sql = "SELECT id, username, full_name, role FROM users WHERE username=? AND role='ADMIN'";
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, username);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (!rs.next()) return null;
+                return new User(rs.getInt("id"), rs.getString("username"),
+                        rs.getString("full_name"), rs.getString("role"));
+            }
+        }
+    }
+
     public AuthResult authenticate(String username, String password) {
         String sql = "SELECT * FROM users WHERE username=?";
         try (Connection conn = getConnection();

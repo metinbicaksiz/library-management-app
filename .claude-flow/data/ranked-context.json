@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "computedAt": 1796754697495,
+  "entries": [
+    {
+      "id": "insight-1795809370639-26o9",
+      "content": "File D:\\Code\\Library\\library-management-app\\src\\IssueReturnPanel.java was edited 6 times this session — likely a hot path worth monitoring.",
+      "summary": "Frequently edited: IssueReturnPanel.java (6x)",
+      "category": "insights",
+      "confidence": 0.45,
+      "pageRank": 1,
+      "accessCount": 0,
+      "words": [
+        "file",
+        "code",
+        "library",
+        "library-management-app",
+        "src",
+        "issuereturnpanel",
+        "java",
+        "edited",
+        "times",
+        "session",
+        "likely",
+        "hot",
+        "path",
+        "worth",
+        "monitoring",
+        "frequently",
+        "edited",
+        "issuereturnpanel",
+        "java"
+      ]
+    }
+  ]
+}

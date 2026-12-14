@@ -8,7 +8,7 @@ public class LoginFrame extends JFrame {
 
     public LoginFrame() {
         setTitle("GSS Library Management - Login");
-        setSize(420, 350);
+        setSize(420, 390);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
@@ -50,6 +50,21 @@ public class LoginFrame extends JFrame {
         loginBtn.setFont(new Font("Segoe UI", Font.BOLD, 18));
         gbc.gridy = 4; gbc.gridx = 0; gbc.gridwidth = 2;
         panel.add(loginBtn, gbc);
+
+        JButton forgotBtn = new JButton("Forgot admin password?");
+        forgotBtn.setBorderPainted(false);
+        forgotBtn.setContentAreaFilled(false);
+        forgotBtn.setFocusPainted(false);
+        forgotBtn.setForeground(new Color(40, 60, 120));
+        forgotBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        gbc.gridy = 5;
+        panel.add(forgotBtn, gbc);
+        forgotBtn.addActionListener(e -> {
+            if (PasswordResetDialog.prompt(this, usernameField.getText())) {
+                roleCombo.setSelectedItem("ADMIN");
+                passwordField.requestFocusInWindow();
+            }
+        });
 
         add(panel);
 

@@ -1,12 +1,20 @@
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
 import java.awt.*;
 import java.sql.*;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 public class IssueReturnPanel extends JPanel {
     private DefaultTableModel tableModel;
     private JTable table;
+    private TableRowSorter<DefaultTableModel> sorter;
+    private JTextField searchField;
+    private JCheckBox activeOnlyBox;
     private JTextField bookCodeField, memberIdField;
     private JLabel bookInfoLabel, memberInfoLabel;
 
@@ -67,9 +75,38 @@ public class IssueReturnPanel extends JPanel {
         };
         table = new JTable(tableModel);
         table.setRowHeight(25);
+        table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        sorter = new TableRowSorter<>(tableModel);
+        table.setRowSorter(sorter);
+
+        // Filter bar: find a loan by book, code or member and return it straight from the list
+        searchField = new JTextField(20);
+        activeOnlyBox = new JCheckBox("Active loans only");
+        JPanel filterPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        filterPanel.add(new JLabel("Find (book, code or member):"));
+        filterPanel.add(searchField);
+        filterPanel.add(activeOnlyBox);
+        filterPanel.add(new JLabel("   Select loans and click Return Selected, or double-click a loan."));
+
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { applyFilter(); }
+            public void removeUpdate(DocumentEvent e) { applyFilter(); }
+            public void changedUpdate(DocumentEvent e) { applyFilter(); }
+        });
+        activeOnlyBox.addActionListener(e -> applyFilter());
+        table.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2 && table.rowAtPoint(e.getPoint()) >= 0) returnBook();
+            }
+        });
+
+        JPanel listPanel = new JPanel(new BorderLayout());
+        listPanel.add(filterPanel, BorderLayout.NORTH);
+        listPanel.add(new JScrollPane(table), BorderLayout.CENTER);
 
         add(UIHelper.wrapWithLogos(formPanel), BorderLayout.NORTH);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        add(listPanel, BorderLayout.CENTER);
 
         scanBookBtn.addActionListener(e -> {
             String code = QRScannerDialog.showScanner(this);
@@ -86,7 +123,26 @@ public class IssueReturnPanel extends JPanel {
         scanReturnBtn.addActionListener(e -> scanToReturn());
         refreshBtn.addActionListener(e -> loadTransactions());
 
+        applyFilter();
         loadTransactions();
+    }
+
+    // Hides returned loans when "Active loans only" is ticked, and matches the search text
+    private void applyFilter() {
+        String text = searchField.getText().trim().toLowerCase();
+        boolean activeOnly = activeOnlyBox.isSelected();
+        sorter.setRowFilter(new RowFilter<DefaultTableModel, Integer>() {
+            @Override
+            public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> entry) {
+                if (activeOnly && "RETURNED".equals(String.valueOf(entry.getValue(7)))) return false;
+                if (text.isEmpty()) return true;
+                for (int c : new int[]{1, 2, 3}) {
+                    Object v = entry.getValue(c);
+                    if (v != null && v.toString().toLowerCase().contains(text)) return true;
+                }
+                return false;
+            }
+        });
     }
 
     // Compares ISBNs with dashes and spaces stripped, so "978-0-13" matches "978013"
@@ -225,19 +281,43 @@ public class IssueReturnPanel extends JPanel {
         }
     }
 
+    // Returns every selected loan in the list, after one confirmation
     private void returnBook() {
-        int row = table.getSelectedRow();
-        if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Select a transaction!");
+        int[] viewRows = table.getSelectedRows();
+        if (viewRows.length == 0) {
+            JOptionPane.showMessageDialog(this, "Select one or more loans in the list to return.");
             return;
         }
-        int id = (int) tableModel.getValueAt(row, 0);
-        String status = tableModel.getValueAt(row, 7).toString();
-        if ("RETURNED".equals(status)) {
-            JOptionPane.showMessageDialog(this, "Already returned!");
+        List<Integer> ids = new ArrayList<>();
+        StringBuilder titles = new StringBuilder();
+        for (int viewRow : viewRows) {
+            int row = table.convertRowIndexToModel(viewRow);
+            if ("RETURNED".equals(String.valueOf(tableModel.getValueAt(row, 7)))) continue;
+            ids.add((Integer) tableModel.getValueAt(row, 0));
+            if (ids.size() <= 10) {
+                titles.append("\n- ").append(tableModel.getValueAt(row, 2))
+                        .append(" (").append(tableModel.getValueAt(row, 3)).append(")");
+            }
+        }
+        if (ids.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "The selected loans are already returned.");
             return;
         }
-        processReturn(id);
+        if (ids.size() > 10) titles.append("\n...and ").append(ids.size() - 10).append(" more");
+
+        String question = (ids.size() == 1 ? "Return this book?" : "Return these " + ids.size() + " books?") + titles;
+        if (JOptionPane.showConfirmDialog(this, question, "Confirm Return",
+                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+
+        int returned = 0;
+        for (int id : ids) {
+            if (processReturn(id, false)) returned++;
+        }
+        loadTransactions();
+        if (returned > 0) {
+            JOptionPane.showMessageDialog(this, returned == 1 ? "Book returned successfully!"
+                    : returned + " books returned successfully!");
+        }
     }
 
     private void scanToReturn() {
@@ -269,45 +349,45 @@ public class IssueReturnPanel extends JPanel {
             if (JOptionPane.showConfirmDialog(this,
                     "Return book " + code + "?", "Confirm",
                     JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
-                processReturn(transId);
+                if (processReturn(transId, true)) loadTransactions();
             }
         } else {
             JOptionPane.showMessageDialog(this, "No active issue found for this book!");
         }
     }
 
-    private void processReturn(int transactionId) {
+    // Marks a loan returned and puts the copy back on the shelf; returns false if it was not on loan
+    private boolean processReturn(int transactionId, boolean showMessage) {
         try (Connection conn = DatabaseManager.getInstance().getConnection()) {
-            int bookId = -1;
-            try (PreparedStatement get = conn.prepareStatement(
-                    "SELECT book_id FROM transactions WHERE id=?")) {
-                get.setInt(1, transactionId);
-                try (ResultSet rs = get.executeQuery()) {
-                    if (rs.next()) {
-                        bookId = rs.getInt("book_id");
-                    }
+            conn.setAutoCommit(false);
+            try {
+                int updated;
+                try (PreparedStatement upd = conn.prepareStatement(
+                        "UPDATE transactions SET return_date=?, status='RETURNED' WHERE id=? AND status='ISSUED'")) {
+                    upd.setString(1, LocalDate.now().toString());
+                    upd.setInt(2, transactionId);
+                    updated = upd.executeUpdate();
                 }
-            }
-
-            try (PreparedStatement upd = conn.prepareStatement(
-                    "UPDATE transactions SET return_date=?, status='RETURNED' WHERE id=?")) {
-                upd.setString(1, LocalDate.now().toString());
-                upd.setInt(2, transactionId);
-                upd.executeUpdate();
-            }
-
-            if (bookId > 0) {
+                if (updated == 0) {
+                    conn.rollback();
+                    return false;
+                }
                 try (PreparedStatement bookUpd = conn.prepareStatement(
-                        "UPDATE books SET available=available+1 WHERE id=?")) {
-                    bookUpd.setInt(1, bookId);
+                        "UPDATE books SET available=available+1 " +
+                        "WHERE id=(SELECT book_id FROM transactions WHERE id=?)")) {
+                    bookUpd.setInt(1, transactionId);
                     bookUpd.executeUpdate();
                 }
+                conn.commit();
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
             }
-
-            JOptionPane.showMessageDialog(this, "Book returned successfully!");
-            loadTransactions();
+            if (showMessage) JOptionPane.showMessageDialog(this, "Book returned successfully!");
+            return true;
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Error: " + e.getMessage());
+            return false;
         }
     }
 
